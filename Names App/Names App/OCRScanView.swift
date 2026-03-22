@@ -310,7 +310,7 @@ struct OCRScanView: View {
             }
             .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .background(AppColors.warmCream)
     }
     
     @ViewBuilder

@@ -13,7 +13,7 @@ struct PersonDetailView: View {
     @ObservedObject var groupsViewModel: GroupsViewModel
     let person: Person
     @Environment(\.dismiss) var dismiss
-    
+
     @State private var editedName: String
     @State private var editedNotes: String
     @State private var editedWhereMet: String
@@ -21,12 +21,11 @@ struct PersonDetailView: View {
     @State private var isFavorite: Bool
     @State private var selectedGroupId: UUID?
     @State private var selectedPhoto: PhotosPickerItem?
-    @State private var showingImagePicker = false
     @State private var showingDeletePhotoAlert = false
     @State private var currentPhoto: UIImage?
     @State private var showingSaveConfirmation = false
     @State private var hasWhenMet: Bool
-    
+
     init(viewModel: NamesViewModel, groupsViewModel: GroupsViewModel, person: Person) {
         self.viewModel = viewModel
         self.groupsViewModel = groupsViewModel
@@ -38,409 +37,145 @@ struct PersonDetailView: View {
         _hasWhenMet = State(initialValue: person.whenMet != nil)
         _isFavorite = State(initialValue: person.isFavorite)
         _selectedGroupId = State(initialValue: person.groupId)
-        
-        // Load current photo if available
+
         if let photoFileName = person.photoFileName,
            let image = ImageManager.shared.loadImage(fileName: photoFileName) {
             _currentPhoto = State(initialValue: image)
         }
     }
-    
+
     var body: some View {
         ZStack {
+            AppColors.warmCream.ignoresSafeArea()
+
             ScrollView {
-                VStack(spacing: 20) {
-                    // Photo Section
-                    VStack(spacing: 16) {
-                        ZStack {
-                            if let image = currentPhoto {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 180, height: 180)
-                                    .clipShape(Circle())
-                                    .overlay(Circle().stroke(Color.blue.opacity(0.3), lineWidth: 3))
-                                    .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
-                            } else {
-                                Image(systemName: "person.circle.fill")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 180, height: 180)
-                                    .foregroundColor(.gray.opacity(0.5))
-                            }
-                            
-                            // Favorite star overlay
-                            if isFavorite {
-                                VStack {
-                                    HStack {
-                                        Spacer()
-                                        Image(systemName: "star.fill")
-                                            .foregroundColor(.yellow)
-                                            .font(.title2)
-                                            .shadow(color: .black.opacity(0.3), radius: 2)
-                                            .padding(8)
-                                    }
-                                    Spacer()
-                                }
-                                .frame(width: 180, height: 180)
-                            }
-                        }
-                        
-                        HStack(spacing: 12) {
-                            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                                Label(currentPhoto != nil ? "Change Photo" : "Add Photo", systemImage: currentPhoto != nil ? "photo.on.rectangle" : "photo")
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .background(Color.blue)
-                                    .foregroundColor(.white)
-                                    .cornerRadius(12)
-                            }
-                            
-                            if currentPhoto != nil {
-                                Button(action: {
-                                    showingDeletePhotoAlert = true
-                                }) {
-                                    Label("Remove", systemImage: "trash")
-                                        .font(.subheadline)
-                                        .fontWeight(.medium)
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 10)
-                                        .background(Color.red)
-                                        .foregroundColor(.white)
-                                        .cornerRadius(12)
-                                }
-                            }
+                VStack(spacing: AppSpacing.xl) {
+                    // Photo section
+                    photoSection
+                        .padding(.top, AppSpacing.md)
+
+                    // Name card
+                    WarmCard {
+                        VStack(alignment: .leading, spacing: AppSpacing.md) {
+                            SectionLabel(text: "Name")
+                            TextField("Enter name", text: $editedName)
+                                .font(AppTypography.title)
+                                .foregroundColor(AppColors.textPrimary)
                         }
                     }
-                    .padding(.vertical, 8)
-                    
-                    // Name Card
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Image(systemName: "person.fill")
-                                .foregroundColor(.blue)
-                                .font(.title3)
-                            Text("Name")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
+
+                    // Favorite toggle
+                    favoriteToggle
+
+                    // Group selection
+                    WarmCard {
+                        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                            SectionLabel(text: "Group")
+                            groupSelector
                         }
-                        TextField("Enter name", text: $editedName)
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.primary)
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemBackground))
-                    .cornerRadius(16)
-                    .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                    
-                    // Favorite Toggle
-                    Button(action: {
-                        isFavorite.toggle()
-                        viewModel.updatePerson(person, isFavorite: isFavorite)
-                    }) {
-                        HStack(spacing: 12) {
-                            Image(systemName: isFavorite ? "star.fill" : "star")
-                                .foregroundColor(isFavorite ? .yellow : .gray)
-                                .font(.title3)
-                            Text(isFavorite ? "Favorite" : "Add to Favorites")
-                                .font(.body)
-                                .fontWeight(.medium)
-                                .foregroundColor(.primary)
-                            Spacer()
-                        }
-                        .padding(16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(isFavorite ? Color.yellow.opacity(0.15) : Color(.systemGray6))
-                                .overlay(
+
+                    // Meeting context
+                    WarmCard {
+                        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                            SectionLabel(text: "Meeting Context")
+
+                            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                                HStack(spacing: AppSpacing.sm) {
+                                    Image(systemName: "mappin")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundColor(AppColors.terracotta)
+                                    TextField("Where did you meet?", text: $editedWhereMet)
+                                        .font(AppTypography.body)
+                                }
+                                .padding(AppSpacing.md)
+                                .background(
                                     RoundedRectangle(cornerRadius: 12)
-                                        .stroke(isFavorite ? Color.yellow.opacity(0.3) : Color.gray.opacity(0.2), lineWidth: 1)
+                                        .fill(AppColors.warmCream)
                                 )
-                        )
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    
-                    // Group Section
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack {
-                            Image(systemName: "person.3.fill")
-                                .foregroundColor(selectedGroupId != nil && groupsViewModel.getGroup(by: selectedGroupId) != nil ? colorForGroup(groupsViewModel.getGroup(by: selectedGroupId)!) : .gray)
-                                .font(.title3)
-                            Text("Group")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        Menu {
-                            Button(action: {
-                                selectedGroupId = nil
-                            }) {
-                                HStack {
-                                    Text("No Group")
-                                    if selectedGroupId == nil {
-                                        Image(systemName: "checkmark")
+
+                                Toggle(isOn: $hasWhenMet) {
+                                    HStack(spacing: AppSpacing.sm) {
+                                        Image(systemName: "calendar")
+                                            .font(.system(size: 13, weight: .medium))
+                                            .foregroundColor(AppColors.sage)
+                                        Text("Set date met")
+                                            .font(AppTypography.body)
+                                            .foregroundColor(AppColors.textPrimary)
                                     }
                                 }
-                            }
-                            
-                            ForEach(groupsViewModel.groups) { group in
-                                Button(action: {
-                                    selectedGroupId = group.id
-                                }) {
-                                    HStack {
-                                        Circle()
-                                            .fill(colorForGroup(group))
-                                            .frame(width: 12, height: 12)
-                                        Text(group.name)
-                                        if selectedGroupId == group.id {
-                                            Spacer()
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
+                                .tint(AppColors.sage)
+
+                                if hasWhenMet {
+                                    DatePicker("When met", selection: $editedWhenMet, displayedComponents: .date)
+                                        .datePickerStyle(.compact)
+                                        .tint(AppColors.terracotta)
+                                        .font(AppTypography.body)
                                 }
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                if let selectedGroupId = selectedGroupId,
-                                   let selectedGroup = groupsViewModel.getGroup(by: selectedGroupId) {
-                                    Circle()
-                                        .fill(colorForGroup(selectedGroup))
-                                        .frame(width: 24, height: 24)
-                                        .overlay(
-                                            Circle()
-                                                .stroke(Color.white, lineWidth: 2)
-                                        )
-                                        .shadow(color: colorForGroup(selectedGroup).opacity(0.4), radius: 4, x: 0, y: 2)
-                                    
-                                    Text(selectedGroup.name)
-                                        .font(.body)
-                                        .fontWeight(.semibold)
-                                        .foregroundColor(.primary)
-                                } else {
-                                    Circle()
-                                        .fill(Color.gray)
-                                        .frame(width: 24, height: 24)
-                                        .overlay(
-                                            Circle()
-                                                .stroke(Color.white, lineWidth: 2)
-                                        )
-                                    
-                                    Text("No Group")
-                                        .font(.body)
-                                        .fontWeight(.semibold)
-                                        .foregroundColor(.secondary)
-                                }
-                                
-                                Spacer()
-                                
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                            .padding(16)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill((selectedGroupId != nil && groupsViewModel.getGroup(by: selectedGroupId) != nil) ? colorForGroup(groupsViewModel.getGroup(by: selectedGroupId)!).opacity(0.1) : Color.gray.opacity(0.1))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke((selectedGroupId != nil && groupsViewModel.getGroup(by: selectedGroupId) != nil) ? colorForGroup(groupsViewModel.getGroup(by: selectedGroupId)!).opacity(0.3) : Color.gray.opacity(0.3), lineWidth: 2)
-                                    )
-                            )
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemBackground))
-                    .cornerRadius(16)
-                    .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                    
-                    // Meeting Context Section
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack {
-                            Image(systemName: "mappin.circle.fill")
-                                .foregroundColor(.blue)
-                                .font(.title3)
-                            Text("Meeting Context")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 12) {
-                            TextField("e.g., Church, Work, Mission", text: $editedWhereMet)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                            
-                            Toggle("Set date met", isOn: $hasWhenMet)
-                            
-                            if hasWhenMet {
-                                DatePicker("When met", selection: $editedWhenMet, displayedComponents: .date)
-                                    .datePickerStyle(.compact)
                             }
                         }
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemGray6))
-                    .cornerRadius(12)
-                    
-                    // Last Contacted Section
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Image(systemName: "clock.fill")
-                                .foregroundColor(.green)
-                                .font(.title3)
-                            Text("Last Contacted")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        HStack {
-                            if let lastContacted = person.lastContacted {
-                                Text(lastContacted, style: .date)
-                                    .font(.body)
-                                    .foregroundColor(.primary)
-                            } else {
-                                Text("Not set")
-                                    .font(.body)
-                                    .foregroundColor(.secondary)
-                            }
-                            
-                            Spacer()
-                            
-                            Button(action: {
-                                viewModel.updateLastContacted(for: person)
-                                // Show confirmation
-                                let generator = UINotificationFeedbackGenerator()
-                                generator.notificationOccurred(.success)
-                                
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                                    showingSaveConfirmation = true
-                                }
-                                
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                                        showingSaveConfirmation = false
-                                    }
-                                }
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "arrow.clockwise")
-                                        .font(.caption)
-                                    Text("Update")
-                                        .font(.subheadline)
-                                        .fontWeight(.medium)
-                                }
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.green)
-                                .cornerRadius(8)
-                            }
+
+                    // Last contacted
+                    lastContactedSection
+
+                    // Notes
+                    WarmCard {
+                        VStack(alignment: .leading, spacing: AppSpacing.md) {
+                            SectionLabel(text: "Notes")
+                            TextEditor(text: $editedNotes)
+                                .font(AppTypography.body)
+                                .frame(minHeight: 120)
+                                .scrollContentBackground(.hidden)
+                                .padding(AppSpacing.sm)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .fill(AppColors.warmCream)
+                                )
                         }
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemGray6))
-                    .cornerRadius(12)
-                    
-                    // Notes Section
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Image(systemName: "note.text")
-                                .foregroundColor(.purple)
-                                .font(.title3)
-                            Text("Notes")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                        }
-                        TextEditor(text: $editedNotes)
-                            .frame(minHeight: 120)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-                            )
-                            .padding(4)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemGray6))
-                    .cornerRadius(12)
-                    
-                    // Save Button
-                    Button(action: {
+
+                    // Save button
+                    PrimaryButton(
+                        title: "Save Changes",
+                        icon: "checkmark.circle.fill",
+                        isEnabled: !editedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ) {
                         saveChanges()
-                        // Always show confirmation when button is clicked
                         let generator = UINotificationFeedbackGenerator()
                         generator.notificationOccurred(.success)
-                        
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                             showingSaveConfirmation = true
                         }
-                        
-                        // Hide confirmation after 1.5 seconds
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                                 showingSaveConfirmation = false
                             }
                         }
-                    }) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title3)
-                            Text("Save Changes")
-                                .fontWeight(.semibold)
-                                .font(.headline)
-                        }
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
-                        .background(
-                            editedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?
-                            AnyShapeStyle(LinearGradient(
-                                colors: [Color.gray, Color.gray.opacity(0.8)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )) :
-                            AnyShapeStyle(LinearGradient(
-                                colors: [Color.blue, Color.blue.opacity(0.8)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ))
-                        )
-                        .cornerRadius(16)
-                        .shadow(color: editedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.clear : Color.blue.opacity(0.3), radius: 10, x: 0, y: 5)
                     }
-                    .disabled(editedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, AppSpacing.xl)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
+                .padding(.horizontal, AppSpacing.xl)
             }
-            .background(Color(.systemGroupedBackground))
-            
-            // Save Confirmation Overlay
+
+            // Save confirmation toast
             if showingSaveConfirmation {
                 VStack {
                     Spacer()
-                    HStack(spacing: 12) {
+                    HStack(spacing: AppSpacing.md) {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.title2)
+                            .font(.system(size: 20, weight: .semibold))
                             .foregroundColor(.white)
-                        Text("Changes Saved")
-                            .font(.headline)
-                            .fontWeight(.semibold)
+                        Text("Saved")
+                            .font(AppTypography.headline)
                             .foregroundColor(.white)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 16)
+                    .padding(.horizontal, AppSpacing.xxl)
+                    .padding(.vertical, AppSpacing.lg)
                     .background(
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(Color.green)
-                            .shadow(color: Color.black.opacity(0.2), radius: 10, x: 0, y: 5)
+                        Capsule()
+                            .fill(AppColors.sage)
+                            .shadow(color: AppColors.sage.opacity(0.3), radius: 12, x: 0, y: 6)
                     )
                     .padding(.bottom, 40)
                 }
@@ -450,7 +185,6 @@ struct PersonDetailView: View {
         .navigationTitle("Edit Person")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            // Reload photo if it exists
             if currentPhoto == nil, let photoFileName = person.photoFileName,
                let image = ImageManager.shared.loadImage(fileName: photoFileName) {
                 currentPhoto = image
@@ -461,33 +195,22 @@ struct PersonDetailView: View {
                 if let newItem = newItem,
                    let data = try? await newItem.loadTransferable(type: Data.self),
                    let image = UIImage(data: data) {
-                    // Update the displayed photo immediately
                     currentPhoto = image
-                    // Save to viewModel
                     viewModel.updatePerson(person, photo: image)
                 }
             }
         }
-        .onChange(of: editedWhereMet) { _ in
-            saveMeetingContext()
-        }
+        .onChange(of: editedWhereMet) { _ in saveMeetingContext() }
         .onChange(of: editedWhenMet) { _ in
-            if hasWhenMet {
-                saveMeetingContext()
-            }
+            if hasWhenMet { saveMeetingContext() }
         }
         .onChange(of: hasWhenMet) { newValue in
-            if newValue {
-                // When enabling, set to current date if not already set
-                if person.whenMet == nil {
-                    editedWhenMet = Date()
-                }
+            if newValue && person.whenMet == nil {
+                editedWhenMet = Date()
             }
             saveMeetingContext()
         }
-        .onChange(of: selectedGroupId) { _ in
-            saveChanges()
-        }
+        .onChange(of: selectedGroupId) { _ in saveChanges() }
         .alert("Remove Photo", isPresented: $showingDeletePhotoAlert) {
             Button("Cancel", role: .cancel) { }
             Button("Remove", role: .destructive) {
@@ -498,36 +221,282 @@ struct PersonDetailView: View {
             Text("Are you sure you want to remove this photo?")
         }
     }
-    
+
+    // MARK: - Photo Section
+
+    private var photoSection: some View {
+        VStack(spacing: AppSpacing.lg) {
+            ZStack {
+                if let image = currentPhoto {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 160, height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 40))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 40)
+                                .stroke(AppColors.cardBackground, lineWidth: 4)
+                        )
+                        .shadow(color: Color.black.opacity(0.08), radius: 16, x: 0, y: 8)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 40)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppColors.terracotta.opacity(0.12), AppColors.terracotta.opacity(0.05)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        Text(editedName.prefix(1).uppercased())
+                            .font(.system(size: 56, weight: .bold, design: .rounded))
+                            .foregroundColor(AppColors.terracotta.opacity(0.5))
+                    }
+                    .frame(width: 160, height: 160)
+                }
+
+                // Favorite badge
+                if isFavorite {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(AppColors.favoriteGold)
+                                .padding(8)
+                                .background(
+                                    Circle()
+                                        .fill(AppColors.cardBackground)
+                                        .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
+                                )
+                        }
+                        Spacer()
+                    }
+                    .frame(width: 160, height: 160)
+                }
+            }
+
+            // Photo buttons
+            HStack(spacing: AppSpacing.md) {
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    HStack(spacing: 6) {
+                        Image(systemName: currentPhoto != nil ? "photo.on.rectangle" : "photo")
+                            .font(.system(size: 13, weight: .medium))
+                        Text(currentPhoto != nil ? "Change" : "Add Photo")
+                            .font(AppTypography.callout)
+                    }
+                    .foregroundColor(AppColors.terracotta)
+                    .padding(.horizontal, AppSpacing.lg)
+                    .padding(.vertical, AppSpacing.sm)
+                    .background(
+                        Capsule()
+                            .fill(AppColors.terracottaLight)
+                    )
+                }
+
+                if currentPhoto != nil {
+                    Button(action: { showingDeletePhotoAlert = true }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Remove")
+                                .font(AppTypography.callout)
+                        }
+                        .foregroundColor(AppColors.error)
+                        .padding(.horizontal, AppSpacing.lg)
+                        .padding(.vertical, AppSpacing.sm)
+                        .background(
+                            Capsule()
+                                .fill(AppColors.error.opacity(0.08))
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Favorite Toggle
+
+    private var favoriteToggle: some View {
+        Button(action: {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                isFavorite.toggle()
+            }
+            viewModel.updatePerson(person, isFavorite: isFavorite)
+        }) {
+            HStack(spacing: AppSpacing.md) {
+                Image(systemName: isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundColor(isFavorite ? AppColors.favoriteGold : AppColors.textTertiary)
+                    .scaleEffect(isFavorite ? 1.1 : 1.0)
+
+                Text(isFavorite ? "Favorite" : "Add to Favorites")
+                    .font(AppTypography.body)
+                    .foregroundColor(AppColors.textPrimary)
+
+                Spacer()
+            }
+            .padding(AppSpacing.lg)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(isFavorite ? AppColors.favoriteGold.opacity(0.08) : AppColors.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(isFavorite ? AppColors.favoriteGold.opacity(0.2) : Color.clear, lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(isFavorite ? 0 : 0.03), radius: 6, x: 0, y: 2)
+            )
+        }
+        .buttonStyle(WarmButtonStyle())
+    }
+
+    // MARK: - Group Selector
+
+    private var groupSelector: some View {
+        Menu {
+            Button(action: { selectedGroupId = nil }) {
+                HStack {
+                    Text("No Group")
+                    if selectedGroupId == nil { Image(systemName: "checkmark") }
+                }
+            }
+
+            ForEach(groupsViewModel.groups) { group in
+                Button(action: { selectedGroupId = group.id }) {
+                    HStack {
+                        Circle()
+                            .fill(AppColors.groupColor(for: group.color))
+                            .frame(width: 12, height: 12)
+                        Text(group.name)
+                        if selectedGroupId == group.id {
+                            Spacer()
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: AppSpacing.md) {
+                if let selectedGroupId = selectedGroupId,
+                   let selectedGroup = groupsViewModel.getGroup(by: selectedGroupId) {
+                    let groupColor = AppColors.groupColor(for: selectedGroup.color)
+                    Circle()
+                        .fill(groupColor)
+                        .frame(width: 20, height: 20)
+                    Text(selectedGroup.name)
+                        .font(AppTypography.body)
+                        .fontWeight(.medium)
+                        .foregroundColor(AppColors.textPrimary)
+                } else {
+                    Circle()
+                        .fill(AppColors.textTertiary.opacity(0.3))
+                        .frame(width: 20, height: 20)
+                    Text("No Group")
+                        .font(AppTypography.body)
+                        .foregroundColor(AppColors.textTertiary)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(AppColors.textTertiary)
+            }
+            .padding(AppSpacing.lg)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(AppColors.warmCream)
+            )
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+
+    // MARK: - Last Contacted
+
+    private var lastContactedSection: some View {
+        WarmCard {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                SectionLabel(text: "Last Contacted")
+
+                HStack {
+                    if let lastContacted = person.lastContacted {
+                        HStack(spacing: AppSpacing.sm) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(AppColors.sage)
+                            Text(lastContacted, style: .date)
+                                .font(AppTypography.body)
+                                .foregroundColor(AppColors.textPrimary)
+                        }
+                    } else {
+                        Text("Not set")
+                            .font(AppTypography.body)
+                            .foregroundColor(AppColors.textTertiary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        viewModel.updateLastContacted(for: person)
+                        let generator = UINotificationFeedbackGenerator()
+                        generator.notificationOccurred(.success)
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                            showingSaveConfirmation = true
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                                showingSaveConfirmation = false
+                            }
+                        }
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 12, weight: .medium))
+                            Text("Update")
+                                .font(AppTypography.caption)
+                        }
+                        .foregroundColor(AppColors.sage)
+                        .padding(.horizontal, AppSpacing.md)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(AppColors.sageLight)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Actions
+
     private func saveChanges() {
         let trimmedName = editedName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { return }
-        
+
         let trimmedNotes = editedNotes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedWhereMet = editedWhereMet.trimmingCharacters(in: .whitespacesAndNewlines)
-        
         let nameChanged = trimmedName != person.name
         let notesChanged = trimmedNotes != person.notes
         let groupChanged = selectedGroupId != person.groupId
         let favoriteChanged = isFavorite != person.isFavorite
-        
+
         if nameChanged || notesChanged || groupChanged || favoriteChanged {
             viewModel.updatePerson(
                 person,
                 name: nameChanged ? trimmedName : nil,
                 notes: notesChanged ? trimmedNotes : nil,
-                groupId: selectedGroupId, // Always pass current groupId to preserve it
+                groupId: selectedGroupId,
                 isFavorite: favoriteChanged ? isFavorite : nil
             )
         }
     }
-    
+
     private func saveMeetingContext() {
         let trimmedWhereMet = editedWhereMet.trimmingCharacters(in: .whitespacesAndNewlines)
         let whereMetChanged = trimmedWhereMet != person.whereMet
         let whenMetChanged = hasWhenMet && editedWhenMet != person.whenMet
         let whenMetRemoved = !hasWhenMet && person.whenMet != nil
-        
+
         if whereMetChanged || whenMetChanged || whenMetRemoved {
             viewModel.updatePerson(
                 person,
@@ -536,20 +505,4 @@ struct PersonDetailView: View {
             )
         }
     }
-    
-    
-    private func colorForGroup(_ group: Group) -> Color {
-        switch group.color {
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "purple": return .purple
-        case "red": return .red
-        case "pink": return .pink
-        case "yellow": return .yellow
-        case "teal": return .teal
-        default: return .blue
-        }
-    }
 }
-

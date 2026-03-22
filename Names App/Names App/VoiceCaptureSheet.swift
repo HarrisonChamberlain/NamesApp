@@ -44,7 +44,7 @@ struct VoiceCaptureSheet: View {
         NavigationView {
             ZStack {
                 // Background
-                Color(.systemGroupedBackground)
+                AppColors.warmCream
                     .ignoresSafeArea()
                 
                 // Content
@@ -159,7 +159,7 @@ struct VoiceCaptureSheet: View {
                     VStack(spacing: 24) {
                         Image(systemName: "mic.circle.fill")
                             .font(.system(size: 80))
-                            .foregroundColor(.blue)
+                            .foregroundColor(AppColors.terracotta)
                             .symbolEffect(.bounce, value: !recorder.isRecording)
                         
                         VStack(spacing: 8) {
@@ -215,13 +215,13 @@ struct VoiceCaptureSheet: View {
                         endPoint: .bottomTrailing
                     )) :
                     AnyShapeStyle(LinearGradient(
-                        colors: [Color.blue, Color.blue.opacity(0.8)],
+                        colors: [AppColors.terracotta, AppColors.terracotta.opacity(0.8)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ))
                 )
                 .cornerRadius(16)
-                .shadow(color: (recorder.isRecording ? Color.red : Color.blue).opacity(0.3), radius: 10, x: 0, y: 5)
+                .shadow(color: (recorder.isRecording ? Color.red : AppColors.terracotta).opacity(0.3), radius: 10, x: 0, y: 5)
             }
             .disabled(permissionDenied)
             .padding(.horizontal, 24)
@@ -236,19 +236,19 @@ struct VoiceCaptureSheet: View {
             VStack(spacing: 32) {
                 ZStack {
                     Circle()
-                        .stroke(Color.blue.opacity(0.2), lineWidth: 8)
+                        .stroke(AppColors.terracotta.opacity(0.2), lineWidth: 8)
                         .frame(width: 120, height: 120)
                     
                     Circle()
                         .trim(from: 0, to: 0.7)
-                        .stroke(Color.blue, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .stroke(AppColors.terracotta, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .frame(width: 120, height: 120)
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1.5).repeatForever(autoreverses: false), value: isTranscribing)
                     
                     Image(systemName: "waveform")
                         .font(.system(size: 40))
-                        .foregroundColor(.blue)
+                        .foregroundColor(AppColors.terracotta)
                 }
                 
                 VStack(spacing: 12) {
@@ -343,7 +343,7 @@ struct VoiceCaptureSheet: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 14)
-                    .background(Color.blue)
+                    .background(AppColors.terracotta)
                     .cornerRadius(12)
                 }
             }
@@ -399,7 +399,7 @@ struct VoiceCaptureSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Image(systemName: "text.bubble.fill")
-                            .foregroundColor(.blue)
+                            .foregroundColor(AppColors.terracotta)
                             .font(.title3)
                         Text("Transcript")
                             .font(.title3)
@@ -427,7 +427,7 @@ struct VoiceCaptureSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Image(systemName: "text.bubble.fill")
-                            .foregroundColor(.blue)
+                            .foregroundColor(AppColors.terracotta)
                             .font(.title3)
                         Text("Transcript")
                             .font(.title2)
@@ -493,7 +493,7 @@ struct VoiceCaptureSheet: View {
                 } label: {
                     HStack {
                         Image(systemName: "text.bubble.fill")
-                            .foregroundColor(.blue)
+                            .foregroundColor(AppColors.terracotta)
                             .font(.body)
                         Text("View Full Transcript")
                             .font(.subheadline)
@@ -557,7 +557,7 @@ struct VoiceCaptureSheet: View {
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.blue.opacity(0.1))
+                    .background(AppColors.terracotta.opacity(0.1))
                     .cornerRadius(8)
                 Spacer()
             }
@@ -566,7 +566,7 @@ struct VoiceCaptureSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Image(systemName: "person.fill")
-                        .foregroundColor(.blue)
+                        .foregroundColor(AppColors.terracotta)
                         .font(.title3)
                     Text("Name")
                         .font(.headline)
@@ -606,7 +606,7 @@ struct VoiceCaptureSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Image(systemName: "mappin.circle.fill")
-                            .foregroundColor(.blue)
+                            .foregroundColor(AppColors.terracotta)
                             .font(.title3)
                         Text("Where Met")
                             .font(.headline)
@@ -658,7 +658,7 @@ struct VoiceCaptureSheet: View {
                         ForEach(card.keyFacts, id: \.self) { fact in
                             HStack(alignment: .top, spacing: 10) {
                                 Text("•")
-                                    .foregroundColor(.blue)
+                                    .foregroundColor(AppColors.terracotta)
                                     .fontWeight(.bold)
                                 Text(fact)
                                     .font(.body)
@@ -881,7 +881,7 @@ struct VoiceCaptureSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "square.stack.3d.up")
-                    .foregroundColor(.blue)
+                    .foregroundColor(AppColors.terracotta)
                     .font(.title3)
                 Text("Save Options")
                     .font(.headline)
@@ -1392,17 +1392,7 @@ struct VoiceCaptureSheet: View {
     }
     
     private func colorForGroup(_ group: Group) -> Color {
-        switch group.color {
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "purple": return .purple
-        case "red": return .red
-        case "pink": return .pink
-        case "yellow": return .yellow
-        case "teal": return .teal
-        default: return .blue
-        }
+        AppColors.groupColor(for: group.color)
     }
     
     private func createNewPerson(from card: PersonCard, groupId: UUID? = nil) {

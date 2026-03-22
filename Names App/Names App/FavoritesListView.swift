@@ -11,7 +11,7 @@ struct FavoritesListView: View {
     @ObservedObject var viewModel: NamesViewModel
     @ObservedObject var groupsViewModel: GroupsViewModel
     @State private var searchText: String = ""
-    
+
     var favorites: [Person] {
         let baseFavorites = viewModel.favorites()
         if searchText.isEmpty {
@@ -21,155 +21,121 @@ struct FavoritesListView: View {
                 .sorted { $0.name < $1.name }
         }
     }
-    
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Search Bar
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.gray)
-                TextField("Search favorites...", text: $searchText)
-                    .textFieldStyle(PlainTextFieldStyle())
-            }
-            .padding()
-            .background(Color(.systemGray6))
-            .cornerRadius(10)
-            .padding(.horizontal)
-            .padding(.top, 8)
-            
-            // Favorites List
-            if favorites.isEmpty {
-                Spacer()
-                VStack(spacing: 16) {
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 50))
-                        .foregroundColor(.yellow.opacity(0.5))
-                    Text("No favorites yet")
-                        .font(.title2)
-                        .foregroundColor(.gray)
-                    Text("Mark people as favorites to see them here")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                Spacer()
-            } else {
-                List {
-                    ForEach(favorites) { person in
-                        NavigationLink(destination: PersonDetailView(viewModel: viewModel, groupsViewModel: groupsViewModel, person: person)) {
-                            HStack(spacing: 12) {
-                                // Photo or placeholder
-                                if let photoFileName = person.photoFileName,
-                                   let image = ImageManager.shared.loadImage(fileName: photoFileName) {
-                                    Image(uiImage: image)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 50, height: 50)
-                                        .clipShape(Circle())
-                                } else {
-                                    Image(systemName: "person.circle.fill")
-                                        .foregroundColor(.blue)
-                                        .font(.system(size: 40))
-                                }
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text(person.name)
-                                            .font(.body)
-                                            .fontWeight(.medium)
-                                        Image(systemName: "star.fill")
-                                            .foregroundColor(.yellow)
-                                            .font(.caption)
-                                    }
-                                    
-                                    // Show group badge if person has a group
-                                    if let groupId = person.groupId,
-                                       let personGroup = groupsViewModel.getGroup(by: groupId) {
-                                        HStack(spacing: 4) {
-                                            Circle()
-                                                .fill(colorForGroup(personGroup))
-                                                .frame(width: 8, height: 8)
-                                            Text(personGroup.name)
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    
-                                    // Show where met if available
-                                    if !person.whereMet.isEmpty {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "mappin.circle.fill")
-                                                .font(.caption2)
-                                                .foregroundColor(.blue)
-                                            Text(person.whereMet)
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    
-                                    // Show last contacted if available
-                                    if let lastContacted = person.lastContacted {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "clock.fill")
-                                                .font(.caption2)
-                                                .foregroundColor(.green)
-                                            Text("Last contacted: \(lastContacted, style: .date)")
-                                                .font(.caption)
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    
-                                    // Show notes preview if available
-                                    if !person.notes.isEmpty {
-                                        Text(person.notes)
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                }
-                                
-                                Spacer()
-                            }
-                            .padding(.vertical, 4)
-                        }
+        NavigationView {
+            ZStack {
+                AppColors.warmCream.ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    // Search
+                    HStack(spacing: AppSpacing.sm) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(AppColors.textTertiary)
+                        TextField("Search favorites...", text: $searchText)
+                            .font(AppTypography.body)
+                            .textFieldStyle(PlainTextFieldStyle())
                     }
-                    .onDelete { offsets in
-                        let peopleToDelete = offsets.map { favorites[$0] }
-                        for person in peopleToDelete {
-                            // Delete associated photos
-                            if let photoFileName = person.photoFileName {
-                                ImageManager.shared.deleteImage(fileName: photoFileName)
+                    .padding(.horizontal, AppSpacing.lg)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(AppColors.cardBackground)
+                            .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 2)
+                    )
+                    .padding(.horizontal, AppSpacing.xl)
+                    .padding(.top, AppSpacing.sm)
+
+                    if favorites.isEmpty {
+                        Spacer()
+                        WarmEmptyState(
+                            icon: "star",
+                            title: "No favorites yet",
+                            subtitle: "Mark people as favorites to see them here"
+                        )
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            LazyVStack(spacing: AppSpacing.sm) {
+                                ForEach(favorites) { person in
+                                    NavigationLink(destination: PersonDetailView(viewModel: viewModel, groupsViewModel: groupsViewModel, person: person)) {
+                                        favoriteRow(person: person)
+                                    }
+                                    .buttonStyle(WarmButtonStyle())
+                                }
                             }
-                            // Remove from viewModel
-                            if let index = viewModel.people.firstIndex(where: { $0.id == person.id }) {
-                                viewModel.people.remove(at: index)
-                            }
+                            .padding(.horizontal, AppSpacing.xl)
+                            .padding(.top, AppSpacing.md)
+                            .padding(.bottom, AppSpacing.xxxl)
                         }
-                        viewModel.savePeople()
                     }
                 }
             }
-        }
-        .navigationTitle("Favorites")
-        .toolbar {
-            if !favorites.isEmpty {
-                EditButton()
-            }
+            .navigationTitle("Favorites")
         }
     }
-    
-    private func colorForGroup(_ group: Group) -> Color {
-        switch group.color {
-        case "blue": return .blue
-        case "green": return .green
-        case "orange": return .orange
-        case "purple": return .purple
-        case "red": return .red
-        case "pink": return .pink
-        case "yellow": return .yellow
-        case "teal": return .teal
-        default: return .blue
+
+    private func favoriteRow(person: Person) -> some View {
+        HStack(spacing: AppSpacing.md) {
+            PersonAvatar(person: person, size: 52)
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                HStack(spacing: 6) {
+                    Text(person.name)
+                        .font(AppTypography.headline)
+                        .foregroundColor(AppColors.textPrimary)
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 10))
+                        .foregroundColor(AppColors.favoriteGold)
+                }
+
+                if let groupId = person.groupId,
+                   let personGroup = groupsViewModel.getGroup(by: groupId) {
+                    GroupBadge(group: personGroup, compact: true)
+                }
+
+                HStack(spacing: AppSpacing.md) {
+                    if !person.whereMet.isEmpty {
+                        HStack(spacing: 3) {
+                            Image(systemName: "mappin")
+                                .font(.system(size: 9, weight: .medium))
+                            Text(person.whereMet)
+                                .font(AppTypography.caption2)
+                        }
+                        .foregroundColor(AppColors.textTertiary)
+                    }
+
+                    if let lastContacted = person.lastContacted {
+                        HStack(spacing: 3) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 9, weight: .medium))
+                            Text(lastContacted, style: .date)
+                                .font(AppTypography.caption2)
+                        }
+                        .foregroundColor(AppColors.textTertiary)
+                    }
+                }
+
+                if !person.notes.isEmpty {
+                    Text(person.notes)
+                        .font(AppTypography.caption2)
+                        .foregroundColor(AppColors.textTertiary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(AppColors.textTertiary.opacity(0.5))
         }
+        .padding(AppSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(AppColors.cardBackground)
+                .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 2)
+        )
     }
 }
-

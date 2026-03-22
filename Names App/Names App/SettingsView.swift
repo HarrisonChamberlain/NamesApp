@@ -15,113 +15,120 @@ struct SettingsView: View {
     @State private var showErrorAlert: Bool = false
     @State private var errorMessage: String = ""
     @State private var showAPIKey: Bool = false
-    
+
     var body: some View {
         NavigationView {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("OpenAI API Key")
-                                .font(.headline)
-                            Spacer()
-                            Button(action: {
-                                showAPIKey.toggle()
-                            }) {
-                                Image(systemName: showAPIKey ? "eye.slash.fill" : "eye.fill")
-                                    .foregroundColor(.blue)
+            ZStack {
+                AppColors.warmCream.ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: AppSpacing.xl) {
+                        // Header
+                        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                            Text("Settings")
+                                .font(AppTypography.largeTitle)
+                                .foregroundColor(AppColors.textPrimary)
+                            Text("Configure your app preferences")
+                                .font(AppTypography.callout)
+                                .foregroundColor(AppColors.textTertiary)
+                        }
+                        .padding(.horizontal, AppSpacing.xs)
+
+                        // API Key Card
+                        WarmCard {
+                            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                                HStack {
+                                    SectionLabel(text: "OpenAI API Key")
+                                    Spacer()
+                                    Button(action: { showAPIKey.toggle() }) {
+                                        Image(systemName: showAPIKey ? "eye.slash" : "eye")
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundColor(AppColors.terracotta)
+                                    }
+                                }
+
+                                if showAPIKey {
+                                    TextField("sk-...", text: $apiKey)
+                                        .font(.system(size: 14, design: .monospaced))
+                                        .autocapitalization(.none)
+                                        .autocorrectionDisabled()
+                                        .textContentType(.password)
+                                        .padding(AppSpacing.md)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 12)
+                                                .fill(AppColors.warmCream)
+                                        )
+                                } else {
+                                    SecureField("sk-...", text: $apiKey)
+                                        .font(.system(size: 14, design: .monospaced))
+                                        .autocapitalization(.none)
+                                        .autocorrectionDisabled()
+                                        .textContentType(.password)
+                                        .padding(AppSpacing.md)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 12)
+                                                .fill(AppColors.warmCream)
+                                        )
+                                }
+
+                                Text("Required for voice transcription and AI-powered features")
+                                    .font(AppTypography.caption2)
+                                    .foregroundColor(AppColors.textTertiary)
                             }
                         }
-                        
-                        if showAPIKey {
-                            TextField("sk-...", text: $apiKey)
-                                .textFieldStyle(.plain)
-                                .autocapitalization(.none)
-                                .autocorrectionDisabled()
-                                .textContentType(.password)
-                        } else {
-                            SecureField("sk-...", text: $apiKey)
-                                .textFieldStyle(.plain)
-                                .autocapitalization(.none)
-                                .autocorrectionDisabled()
-                                .textContentType(.password)
+
+                        // Save Button
+                        PrimaryButton(
+                            title: isSaving ? "Saving..." : "Save API Key",
+                            icon: "key.fill",
+                            isEnabled: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSaving
+                        ) {
+                            saveAPIKey()
                         }
-                        
-                        Text("Required for voice transcription and AI-powered features")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                } header: {
-                    Text("API Configuration")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("To get your API key:")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                        Text("1. Visit https://platform.openai.com/api-keys")
-                            .font(.caption)
-                        Text("2. Sign in or create an account")
-                            .font(.caption)
-                        Text("3. Create a new API key")
-                            .font(.caption)
-                        Text("4. Copy and paste it here")
-                            .font(.caption)
-                    }
-                    .padding(.top, 4)
-                }
-                
-                Section {
-                    Button(action: {
-                        saveAPIKey()
-                    }) {
-                        HStack {
-                            if isSaving {
-                                ProgressView()
-                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                            } else {
-                                Text("Save API Key")
-                                    .fontWeight(.semibold)
+
+                        // Delete Button
+                        if let existingKey = KeychainHelper.get(forKey: "OpenAIAPIKey"), !existingKey.isEmpty {
+                            Button(action: deleteAPIKey) {
+                                HStack {
+                                    Spacer()
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "trash")
+                                            .font(.system(size: 13, weight: .medium))
+                                        Text("Delete API Key")
+                                            .font(AppTypography.callout)
+                                    }
+                                    .foregroundColor(AppColors.error)
+                                    Spacer()
+                                }
+                                .padding(.vertical, AppSpacing.lg)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14)
+                                        .fill(AppColors.error.opacity(0.06))
+                                )
                             }
                         }
-                        .frame(maxWidth: .infinity)
-                        .foregroundColor(.white)
-                        .padding(.vertical, 8)
-                    }
-                    .listRowBackground(
-                        (apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving) ?
-                        Color.gray : Color.blue
-                    )
-                    .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                }
-                
-                if let existingKey = KeychainHelper.get(forKey: "OpenAIAPIKey"), !existingKey.isEmpty {
-                    Section {
-                        Button(role: .destructive, action: {
-                            deleteAPIKey()
-                        }) {
-                            Text("Delete API Key")
-                                .frame(maxWidth: .infinity)
-                                .foregroundColor(.red)
+
+                        // Instructions
+                        WarmCard {
+                            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                                SectionLabel(text: "How to get your API key")
+
+                                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                                    instructionStep(number: "1", text: "Visit platform.openai.com/api-keys")
+                                    instructionStep(number: "2", text: "Sign in or create an account")
+                                    instructionStep(number: "3", text: "Create a new API key")
+                                    instructionStep(number: "4", text: "Copy and paste it above")
+                                }
+                            }
                         }
-                    } footer: {
-                        Text("Remove the stored API key from your device")
-                            .font(.caption)
                     }
+                    .padding(.horizontal, AppSpacing.xl)
+                    .padding(.top, AppSpacing.xl)
+                    .padding(.bottom, AppSpacing.xxxl)
                 }
             }
-            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
-            }
-            .onAppear {
-                loadAPIKey()
-            }
+            .onAppear { loadAPIKey() }
             .alert("API Key Saved", isPresented: $showSuccessAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -134,36 +141,47 @@ struct SettingsView: View {
             }
         }
     }
-    
+
+    private func instructionStep(number: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: AppSpacing.md) {
+            Text(number)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+                .frame(width: 22, height: 22)
+                .background(
+                    Circle()
+                        .fill(AppColors.terracotta.opacity(0.7))
+                )
+            Text(text)
+                .font(AppTypography.body)
+                .foregroundColor(AppColors.textSecondary)
+        }
+    }
+
     private func loadAPIKey() {
         if let key = KeychainHelper.get(forKey: "OpenAIAPIKey") {
             apiKey = key
         }
     }
-    
+
     private func saveAPIKey() {
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedKey.isEmpty else {
-            return
-        }
-        
-        // Basic validation - OpenAI API keys typically start with "sk-"
+        guard !trimmedKey.isEmpty else { return }
+
         guard trimmedKey.hasPrefix("sk-") else {
             errorMessage = "API key format appears invalid. OpenAI API keys typically start with 'sk-'"
             showErrorAlert = true
             return
         }
-        
+
         isSaving = true
-        
-        // Save to Keychain
+
         let success = KeychainHelper.save(trimmedKey, forKey: "OpenAIAPIKey")
-        
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             isSaving = false
             if success {
                 showSuccessAlert = true
-                // Also update OpenAIConfig for immediate use
                 OpenAIConfig.setAPIKey(trimmedKey)
             } else {
                 errorMessage = "Failed to save API key. Please try again."
@@ -171,7 +189,7 @@ struct SettingsView: View {
             }
         }
     }
-    
+
     private func deleteAPIKey() {
         let success = KeychainHelper.delete(forKey: "OpenAIAPIKey")
         if success {
@@ -184,4 +202,3 @@ struct SettingsView: View {
 #Preview {
     SettingsView()
 }
-
