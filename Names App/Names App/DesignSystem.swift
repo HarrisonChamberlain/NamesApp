@@ -11,9 +11,12 @@ import SwiftUI
 
 struct AppColors {
     // Backgrounds
-    static let warmCream = Color(red: 0.97, green: 0.95, blue: 0.91)
-    static let cardBackground = Color(red: 1.0, green: 0.99, blue: 0.97)
+    static let warmCream = Color(red: 0.96, green: 0.93, blue: 0.88)
+    static let cardBackground = Color(red: 1.0, green: 0.99, blue: 0.96)
     static let deepCharcoal = Color(red: 0.13, green: 0.11, blue: 0.10)
+
+    // Input field background — distinct from card and page
+    static let inputBackground = Color(red: 0.94, green: 0.91, blue: 0.86)
 
     // Primary accent — terracotta
     static let terracotta = Color(red: 0.82, green: 0.42, blue: 0.32)
@@ -25,8 +28,8 @@ struct AppColors {
 
     // Text
     static let textPrimary = Color(red: 0.15, green: 0.12, blue: 0.10)
-    static let textSecondary = Color(red: 0.50, green: 0.45, blue: 0.42)
-    static let textTertiary = Color(red: 0.68, green: 0.63, blue: 0.60)
+    static let textSecondary = Color(red: 0.40, green: 0.36, blue: 0.33)
+    static let textTertiary = Color(red: 0.52, green: 0.48, blue: 0.44)
 
     // Refined group colors
     static let dustyBlue = Color(red: 0.42, green: 0.55, blue: 0.70)

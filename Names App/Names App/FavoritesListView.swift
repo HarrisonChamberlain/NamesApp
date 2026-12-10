@@ -32,17 +32,21 @@ struct FavoritesListView: View {
                     HStack(spacing: AppSpacing.sm) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(AppColors.textTertiary)
-                        TextField("Search favorites...", text: $searchText)
+                            .foregroundColor(AppColors.textSecondary)
+                        TextField("", text: $searchText, prompt: Text("Search favorites...").foregroundColor(AppColors.textTertiary))
                             .font(AppTypography.body)
+                            .foregroundColor(AppColors.textPrimary)
                             .textFieldStyle(PlainTextFieldStyle())
                     }
                     .padding(.horizontal, AppSpacing.lg)
                     .padding(.vertical, 12)
                     .background(
                         RoundedRectangle(cornerRadius: 14)
-                            .fill(AppColors.cardBackground)
-                            .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 2)
+                            .fill(AppColors.inputBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14)
+                                    .stroke(AppColors.textTertiary.opacity(0.4), lineWidth: 1)
+                            )
                     )
                     .padding(.horizontal, AppSpacing.xl)
                     .padding(.top, AppSpacing.sm)
@@ -90,8 +94,44 @@ struct FavoritesListView: View {
                         .foregroundColor(AppColors.favoriteGold)
                 }
 
-                if let groupId = person.groupId,
-                   let personGroup = groupsViewModel.getGroup(by: groupId) {
+                // Tier + Closeness
+                HStack(spacing: 6) {
+                    if person.relationshipTier != .remember {
+                        HStack(spacing: 3) {
+                            Image(systemName: person.relationshipTier.icon)
+                                .font(.system(size: 8, weight: .medium))
+                            Text(person.relationshipTier.label)
+                                .font(AppTypography.caption2)
+                        }
+                        .foregroundColor(AppColors.terracotta)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(AppColors.terracotta.opacity(0.1)))
+                    }
+                    if let closeness = person.closeness {
+                        HStack(spacing: 3) {
+                            Image(systemName: closeness.icon)
+                                .font(.system(size: 8, weight: .medium))
+                            Text(closeness.label)
+                                .font(AppTypography.caption2)
+                        }
+                        .foregroundColor(AppColors.sage)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(AppColors.sage.opacity(0.1)))
+                    }
+                }
+
+                // Categories
+                let categories = person.categoryIds.compactMap { groupsViewModel.getGroup(by: $0) }
+                if !categories.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(Array(categories.prefix(3))) { cat in
+                            GroupBadge(group: cat, compact: true)
+                        }
+                    }
+                } else if let groupId = person.groupId,
+                          let personGroup = groupsViewModel.getGroup(by: groupId) {
                     GroupBadge(group: personGroup, compact: true)
                 }
 
@@ -135,7 +175,11 @@ struct FavoritesListView: View {
         .background(
             RoundedRectangle(cornerRadius: 16)
                 .fill(AppColors.cardBackground)
-                .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 2)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(AppColors.textTertiary.opacity(0.15), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
         )
     }
 }

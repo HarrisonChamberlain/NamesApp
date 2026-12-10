@@ -76,6 +76,198 @@ class DataPersistence {
         }
     }
     
+    // MARK: - Actions Data
+
+    func saveActions(_ actions: [RelationshipAction]) {
+        let fileURL = documentsDirectory.appendingPathComponent("actions.json")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(actions)
+            try data.write(to: fileURL, options: .atomic)
+            print("✅ Saved \(actions.count) actions to \(fileURL.path)")
+        } catch {
+            print("❌ Error saving actions: \(error)")
+        }
+    }
+
+    func loadActions() -> [RelationshipAction] {
+        let fileURL = documentsDirectory.appendingPathComponent("actions.json")
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let actions = try decoder.decode([RelationshipAction].self, from: data)
+            print("✅ Loaded \(actions.count) actions from \(fileURL.path)")
+            return actions
+        } catch {
+            print("ℹ️ No existing actions data found (this is normal for first launch)")
+            return []
+        }
+    }
+
+    // MARK: - High Agency Problems Data
+
+    func saveHighAgencyProblems(_ problems: [HighAgencyProblem]) {
+        let fileURL = documentsDirectory.appendingPathComponent("highAgencyProblems.json")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(problems)
+            try data.write(to: fileURL, options: .atomic)
+            print("✅ Saved \(problems.count) high-agency problems to \(fileURL.path)")
+        } catch {
+            print("❌ Error saving high-agency problems: \(error)")
+        }
+    }
+
+    func loadHighAgencyProblems() -> [HighAgencyProblem] {
+        let fileURL = documentsDirectory.appendingPathComponent("highAgencyProblems.json")
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let problems = try decoder.decode([HighAgencyProblem].self, from: data)
+            print("✅ Loaded \(problems.count) high-agency problems from \(fileURL.path)")
+            return problems
+        } catch {
+            print("ℹ️ No existing high-agency problems data found (this is normal for first launch)")
+            return []
+        }
+    }
+
+    // MARK: - Prayers Data
+
+    func savePrayers(_ prayers: [Prayer]) {
+        let fileURL = documentsDirectory.appendingPathComponent("prayers.json")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(prayers)
+            try data.write(to: fileURL, options: .atomic)
+            print("✅ Saved \(prayers.count) prayers to \(fileURL.path)")
+        } catch {
+            print("❌ Error saving prayers: \(error)")
+        }
+    }
+
+    func loadPrayers() -> [Prayer] {
+        let fileURL = documentsDirectory.appendingPathComponent("prayers.json")
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let prayers = try decoder.decode([Prayer].self, from: data)
+            print("✅ Loaded \(prayers.count) prayers from \(fileURL.path)")
+            return prayers
+        } catch {
+            print("ℹ️ No existing prayers data found (this is normal for first launch)")
+            return []
+        }
+    }
+
+    // MARK: - Revelations Data
+
+    func saveRevelations(_ revelations: [Revelation]) {
+        let fileURL = documentsDirectory.appendingPathComponent("revelations.json")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(revelations)
+            try data.write(to: fileURL, options: .atomic)
+            print("✅ Saved \(revelations.count) revelations to \(fileURL.path)")
+        } catch {
+            print("❌ Error saving revelations: \(error)")
+        }
+    }
+
+    func loadRevelations() -> [Revelation] {
+        let fileURL = documentsDirectory.appendingPathComponent("revelations.json")
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let revelations = try decoder.decode([Revelation].self, from: data)
+            print("✅ Loaded \(revelations.count) revelations from \(fileURL.path)")
+            return revelations
+        } catch {
+            print("ℹ️ No existing revelations data found (this is normal for first launch)")
+            return []
+        }
+    }
+
+    // MARK: - Routine Entries Data
+
+    func saveRoutineEntries(_ entries: [RoutineEntry]) {
+        let fileURL = documentsDirectory.appendingPathComponent("routineEntries.json")
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(entries)
+            try data.write(to: fileURL, options: .atomic)
+            print("✅ Saved \(entries.count) routine entries to \(fileURL.path)")
+        } catch {
+            print("❌ Error saving routine entries: \(error)")
+        }
+    }
+
+    func loadRoutineEntries() -> [RoutineEntry] {
+        let fileURL = documentsDirectory.appendingPathComponent("routineEntries.json")
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let entries = try decoder.decode([RoutineEntry].self, from: data)
+            print("✅ Loaded \(entries.count) routine entries from \(fileURL.path)")
+            return entries
+        } catch {
+            print("ℹ️ No existing routine entries data found (this is normal for first launch)")
+            return []
+        }
+    }
+
+    // MARK: - Revelation Prompts
+
+    func saveRevelationPrompts(_ prompts: [RevelationPrompt]) {
+        let fileURL = documentsDirectory.appendingPathComponent("revelationPrompts.json")
+        do {
+            let data = try JSONEncoder().encode(prompts)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            print("❌ Error saving revelation prompts: \(error)")
+        }
+    }
+
+    func loadRevelationPrompts() -> [RevelationPrompt]? {
+        let fileURL = documentsDirectory.appendingPathComponent("revelationPrompts.json")
+        guard let data = try? Data(contentsOf: fileURL),
+              let prompts = try? JSONDecoder().decode([RevelationPrompt].self, from: data) else {
+            return nil
+        }
+        return prompts
+    }
+
+    // MARK: - Prayer Prompts
+
+    func savePrayerPrompts(_ prompts: [PrayerPrompt]) {
+        let fileURL = documentsDirectory.appendingPathComponent("prayerPrompts.json")
+        do {
+            let data = try JSONEncoder().encode(prompts)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            print("❌ Error saving prayer prompts: \(error)")
+        }
+    }
+
+    func loadPrayerPrompts() -> [PrayerPrompt]? {
+        let fileURL = documentsDirectory.appendingPathComponent("prayerPrompts.json")
+        guard let data = try? Data(contentsOf: fileURL),
+              let prompts = try? JSONDecoder().decode([PrayerPrompt].self, from: data) else {
+            return nil
+        }
+        return prompts
+    }
+
     // MARK: - Migration from UserDefaults (one-time)
     
     func migrateFromUserDefaultsIfNeeded() {

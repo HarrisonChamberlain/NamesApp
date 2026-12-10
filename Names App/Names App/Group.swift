@@ -21,5 +21,14 @@ struct Group: Identifiable, Codable {
         self.color = color
         self.pinnedNote = pinnedNote
     }
+
+    /// Full memberwise init (used for CloudKit reconstruction)
+    init(id: UUID, name: String, dateCreated: Date, color: String, pinnedNote: String? = nil) {
+        self.id = id
+        self.name = name
+        self.dateCreated = dateCreated
+        self.color = color
+        self.pinnedNote = pinnedNote
+    }
 }
 

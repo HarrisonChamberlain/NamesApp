@@ -15,28 +15,50 @@ struct PeopleListView: View {
 
     @State private var newName: String = ""
     @State private var showingAddPerson = false
-    @State private var showingVoiceCaptureSheet = false
+    @State private var showingQuickAddSheet = false
+    @State private var showingVoiceEntrySheet = false
     @State private var showingManualPersonEntry = false
     @State private var showingAddGroup = false
     @State private var showingEditGroup = false
     @State private var searchText: String = ""
+    @State private var showingAddOptions = false
+    @State private var selectedCategoryTab: CategoryTab = .names
+
+    enum CategoryTab: String, CaseIterable {
+        case names = "Names"
+        case network = "Network"
+        case starred = "Starred"
+    }
 
     var body: some View {
         ZStack {
             AppColors.warmCream.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                searchBarView
-                listView
+                if group != nil {
+                    groupActionBar
+                    categoryTabPicker
+                }
+                if group == nil || selectedCategoryTab != .network {
+                    searchBarView
+                }
+                if group != nil && selectedCategoryTab == .network {
+                    categoryNetworkView
+                } else {
+                    listView
+                }
             }
 
-            // Floating mic button
+            // Floating quick-add button
             VStack {
                 Spacer()
                 HStack {
                     Spacer()
-                    FloatingActionButton(icon: "mic.fill") {
-                        showingVoiceCaptureSheet = true
+                    FloatingActionButton(icon: "plus") {
+                        showingQuickAddSheet = true
+                    }
+                    .contextMenu {
+                        addEntryOptionsMenu
                     }
                     .padding(.trailing, AppSpacing.xl)
                     .padding(.bottom, AppSpacing.xl)
@@ -44,8 +66,10 @@ struct PeopleListView: View {
             }
         }
         .navigationTitle(group?.name ?? "All People")
-        .toolbar { toolbarContent }
-        .sheet(isPresented: $showingVoiceCaptureSheet) {
+        .sheet(isPresented: $showingQuickAddSheet) {
+            QuickAddPersonSheet(viewModel: viewModel, groupsViewModel: groupsViewModel, group: group)
+        }
+        .sheet(isPresented: $showingVoiceEntrySheet) {
             VoiceCaptureSheet(viewModel: viewModel, groupsViewModel: groupsViewModel, group: group)
         }
         .sheet(isPresented: $showingManualPersonEntry) {
@@ -59,13 +83,82 @@ struct PeopleListView: View {
                 EditGroupView(groupsViewModel: groupsViewModel, namesViewModel: viewModel, group: currentGroup)
             }
         }
+        .confirmationDialog("Add New", isPresented: $showingAddOptions) {
+            Button("New Person") { showingManualPersonEntry = true }
+            Button("New Group") { showingAddGroup = true }
+            Button("Cancel", role: .cancel) { }
+        }
+        .fullScreenCover(isPresented: $showingOCRScan) {
+            if let currentGroup = group {
+                NavigationView {
+                    OCRScanView(viewModel: viewModel, groupsViewModel: groupsViewModel, group: currentGroup)
+                }
+            }
+        }
     }
 
     // MARK: - Computed Properties
 
+    private struct PeopleSection: Identifiable {
+        let id: String
+        let title: String
+        let group: Group?
+        let people: [Person]
+    }
+
     private var filteredPeople: [Person] {
         let basePeople = getBasePeople()
         return filterAndSort(people: basePeople)
+    }
+
+    private var displayedPeople: [Person] {
+        guard group != nil, selectedCategoryTab == .starred else {
+            return filteredPeople
+        }
+        return filteredPeople.filter(\.isFavorite)
+    }
+
+    private var groupedPeopleSections: [PeopleSection] {
+        guard group == nil else { return [] }
+
+        var groupedPeople: [UUID: [Person]] = [:]
+        var uncategorizedPeople: [Person] = []
+
+        for person in filteredPeople {
+            if let sectionGroup = primaryCategory(for: person) {
+                groupedPeople[sectionGroup.id, default: []].append(person)
+            } else {
+                uncategorizedPeople.append(person)
+            }
+        }
+
+        let sortedSections = groupedPeople.keys
+            .compactMap { groupId -> PeopleSection? in
+                guard let sectionGroup = groupsViewModel.getGroup(by: groupId),
+                      let people = groupedPeople[groupId] else { return nil }
+                return PeopleSection(
+                    id: sectionGroup.id.uuidString,
+                    title: sectionGroup.name,
+                    group: sectionGroup,
+                    people: people
+                )
+            }
+            .sorted { section1, section2 in
+                section1.title.localizedCaseInsensitiveCompare(section2.title) == .orderedAscending
+            }
+
+        if uncategorizedPeople.isEmpty {
+            return sortedSections
+        }
+
+        return sortedSections + [
+            PeopleSection(
+                id: "uncategorized",
+                title: "Uncategorized",
+                group: nil,
+                people: uncategorizedPeople
+            )
+        ]
     }
 
     private func getBasePeople() -> [Person] {
@@ -84,18 +177,31 @@ struct PeopleListView: View {
         } else {
             let searchResults = viewModel.searchPeople(query: searchText)
             if let group = group {
-                filtered = searchResults.filter { $0.groupId == group.id }
+                filtered = searchResults.filter { $0.categoryIds.contains(group.id) || $0.groupId == group.id }
             } else {
                 filtered = searchResults
             }
         }
 
-        return filtered.sorted { person1, person2 in
-            if person1.isFavorite != person2.isFavorite {
-                return person1.isFavorite
-            }
-            return person1.name < person2.name
+        return filtered.sorted(by: sortPeople)
+    }
+
+    private func sortPeople(_ person1: Person, _ person2: Person) -> Bool {
+        if person1.isFavorite != person2.isFavorite {
+            return person1.isFavorite
         }
+        return person1.name.localizedCaseInsensitiveCompare(person2.name) == .orderedAscending
+    }
+
+    private func primaryCategory(for person: Person) -> Group? {
+        if let legacyGroup = groupsViewModel.getGroup(by: person.groupId) {
+            return legacyGroup
+        }
+
+        let categoryGroups = person.categoryIds.compactMap { groupsViewModel.getGroup(by: $0) }
+        return categoryGroups.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }.first
     }
 
     // MARK: - Views
@@ -104,17 +210,21 @@ struct PeopleListView: View {
         HStack(spacing: AppSpacing.sm) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundColor(AppColors.textTertiary)
-            TextField("Search names, notes, or places...", text: $searchText)
+                .foregroundColor(AppColors.textSecondary)
+            TextField("", text: $searchText, prompt: Text("Search names, notes, or places...").foregroundColor(AppColors.textTertiary))
                 .font(AppTypography.body)
+                .foregroundColor(AppColors.textPrimary)
                 .textFieldStyle(PlainTextFieldStyle())
         }
         .padding(.horizontal, AppSpacing.lg)
         .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 14)
-                .fill(AppColors.cardBackground)
-                .shadow(color: Color.black.opacity(0.03), radius: 6, x: 0, y: 2)
+                .fill(AppColors.inputBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(AppColors.textTertiary.opacity(0.4), lineWidth: 1)
+                )
         )
         .padding(.horizontal, AppSpacing.xl)
         .padding(.top, AppSpacing.sm)
@@ -123,12 +233,12 @@ struct PeopleListView: View {
 
     @ViewBuilder
     private var listView: some View {
-        if filteredPeople.isEmpty {
+        if displayedPeople.isEmpty {
             Spacer()
             WarmEmptyState(
-                icon: "person.3",
-                title: "No people yet",
-                subtitle: "Tap + or use the microphone to add someone"
+                icon: selectedCategoryTab == .starred ? "star" : "person.3",
+                title: selectedCategoryTab == .starred ? "No starred people yet" : "No people yet",
+                subtitle: selectedCategoryTab == .starred ? "Favorite someone to build your intentional list" : "Tap + to quickly add someone"
             )
             Spacer()
         } else {
@@ -145,9 +255,27 @@ struct PeopleListView: View {
                     }
 
                     // People cards
-                    LazyVStack(spacing: AppSpacing.sm) {
-                        ForEach(filteredPeople) { person in
-                            personRowView(person: person)
+                    SwiftUI.Group {
+                        if group == nil {
+                            LazyVStack(alignment: .leading, spacing: AppSpacing.lg) {
+                                ForEach(groupedPeopleSections) { section in
+                                    VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                                        categorySectionHeader(section: section)
+
+                                        LazyVStack(spacing: AppSpacing.sm) {
+                                            ForEach(section.people) { person in
+                                                personRowView(person: person)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyVStack(spacing: AppSpacing.sm) {
+                                ForEach(displayedPeople) { person in
+                                    personRowView(person: person)
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, AppSpacing.xl)
@@ -191,45 +319,187 @@ struct PeopleListView: View {
         )
     }
 
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        if !filteredPeople.filter({ $0.photoFileName != nil }).isEmpty {
-            ToolbarItem(placement: .navigationBarLeading) {
+    private func categorySectionHeader(section: PeopleSection) -> some View {
+        HStack(spacing: AppSpacing.sm) {
+            if let sectionGroup = section.group {
+                GroupBadge(group: sectionGroup, compact: false)
+            } else {
+                Text(section.title)
+                    .font(AppTypography.caption)
+                    .foregroundColor(AppColors.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(AppColors.textTertiary.opacity(0.12)))
+            }
+
+            Text("\(section.people.count)")
+                .font(AppTypography.caption2)
+                .foregroundColor(AppColors.textTertiary)
+
+            Spacer()
+        }
+        .padding(.bottom, 2)
+    }
+
+    @State private var showingOCRScan = false
+    @State private var showingStudyFromMenu = false
+
+    private var groupActionBar: some View {
+        HStack(spacing: AppSpacing.md) {
+            let canStudy = !displayedPeople.isEmpty
+
+            if canStudy {
                 NavigationLink(destination: FlashcardView(viewModel: viewModel, groupsViewModel: groupsViewModel, group: group)) {
-                    Image(systemName: "rectangle.on.rectangle.angled")
-                        .foregroundColor(AppColors.terracotta)
+                    HStack(spacing: 5) {
+                        Image(systemName: "rectangle.on.rectangle.angled")
+                            .font(.system(size: 12, weight: .medium))
+                        Text("Study")
+                            .font(AppTypography.caption)
+                    }
+                    .foregroundColor(AppColors.sage)
+                    .padding(.horizontal, AppSpacing.md)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule()
+                            .fill(AppColors.sage.opacity(0.1))
+                    )
                 }
             }
-        }
 
-        ToolbarItem(placement: .navigationBarTrailing) {
-            Menu {
-                Button(action: { showingManualPersonEntry = true }) {
-                    Label("New Person", systemImage: "person.fill.badge.plus")
+            Button(action: {
+                showingEditGroup = true
+            }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 12, weight: .medium))
+                    Text("Edit")
+                        .font(AppTypography.caption)
                 }
-                Button(action: { showingAddGroup = true }) {
-                    Label("New Group", systemImage: "folder.badge.plus")
+                .foregroundColor(AppColors.terracotta)
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule()
+                        .fill(AppColors.terracottaLight)
+                )
+            }
+
+            Menu {
+                if canStudy {
+                    Button("Study", systemImage: "rectangle.on.rectangle.angled") {
+                        showingStudyFromMenu = true
+                    }
+                }
+
+                Button("Edit", systemImage: "pencil") {
+                    showingEditGroup = true
+                }
+
+                Button("Scan", systemImage: "doc.text.viewfinder") {
+                    showingOCRScan = true
                 }
             } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(AppColors.terracotta)
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(AppColors.textSecondary)
+            }
+
+            Spacer()
+        }
+        .background(
+            NavigationLink(
+                destination: FlashcardView(viewModel: viewModel, groupsViewModel: groupsViewModel, group: group),
+                isActive: $showingStudyFromMenu
+            ) {
+                EmptyView()
+            }
+            .hidden()
+        )
+        .padding(.horizontal, AppSpacing.xl)
+        .padding(.top, AppSpacing.sm)
+    }
+    
+    private var categoryTabPicker: some View {
+        HStack(spacing: 6) {
+            ForEach(CategoryTab.allCases, id: \.self) { tab in
+                Button(action: {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        selectedCategoryTab = tab
+                    }
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: tabIcon(for: tab))
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(tab.rawValue)
+                            .font(AppTypography.callout.weight(.semibold))
+                    }
+                        .foregroundColor(tabTextColor(for: tab))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(tabBackgroundColor(for: tab))
+                        )
+                }
+                .buttonStyle(.plain)
             }
         }
+        .padding(6)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(AppColors.textPrimary.opacity(0.9))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                )
+        )
+        .padding(.horizontal, AppSpacing.xl)
+        .padding(.top, AppSpacing.sm)
+        .padding(.bottom, AppSpacing.xs)
+    }
 
+    private func tabIcon(for tab: CategoryTab) -> String {
+        switch tab {
+        case .names:
+            return "person.2.fill"
+        case .network:
+            return "point.3.connected.trianglepath.dotted"
+        case .starred:
+            return "star.fill"
+        }
+    }
+
+    private func tabTextColor(for tab: CategoryTab) -> Color {
+        tab == selectedCategoryTab ? AppColors.textPrimary : Color.white.opacity(0.9)
+    }
+
+    private func tabBackgroundColor(for tab: CategoryTab) -> Color {
+        tab == selectedCategoryTab ? Color.white : Color.clear
+    }
+    
+    @ViewBuilder
+    private var categoryNetworkView: some View {
         if let currentGroup = group {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: { showingEditGroup = true }) {
-                    Image(systemName: "pencil")
-                        .foregroundColor(AppColors.terracotta)
-                }
-            }
-            ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(destination: OCRScanView(viewModel: viewModel, groupsViewModel: groupsViewModel, group: currentGroup)) {
-                    Image(systemName: "doc.text.viewfinder")
-                        .foregroundColor(AppColors.terracotta)
-                }
-            }
+            NetworkMapView(
+                viewModel: viewModel,
+                groupsViewModel: groupsViewModel,
+                focusedGroup: currentGroup
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var addEntryOptionsMenu: some View {
+        Button("Quick Add", systemImage: "bolt.fill") {
+            showingQuickAddSheet = true
+        }
+
+        Button("Voice Entry", systemImage: "mic.fill") {
+            showingVoiceEntrySheet = true
+        }
+
+        Button("Manual Add", systemImage: "square.and.pencil") {
+            showingManualPersonEntry = true
         }
     }
 
@@ -254,9 +524,52 @@ struct PeopleListView: View {
                         }
                     }
 
-                    // Group badge
-                    if let groupId = person.groupId,
-                       let personGroup = groupsViewModel.getGroup(by: groupId) {
+                    // Tier + Closeness badges
+                    HStack(spacing: 6) {
+                        // Investment tier
+                        if person.relationshipTier != .remember {
+                            HStack(spacing: 3) {
+                                Image(systemName: person.relationshipTier.icon)
+                                    .font(.system(size: 8, weight: .medium))
+                                Text(person.relationshipTier.label)
+                                    .font(AppTypography.caption2)
+                            }
+                            .foregroundColor(AppColors.terracotta)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(AppColors.terracotta.opacity(0.1)))
+                        }
+
+                        // Closeness
+                        if let closeness = person.closeness {
+                            HStack(spacing: 3) {
+                                Image(systemName: closeness.icon)
+                                    .font(.system(size: 8, weight: .medium))
+                                Text(closeness.label)
+                                    .font(AppTypography.caption2)
+                            }
+                            .foregroundColor(AppColors.sage)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(AppColors.sage.opacity(0.1)))
+                        }
+                    }
+
+                    // Category badges
+                    let categories = person.categoryIds.compactMap { groupsViewModel.getGroup(by: $0) }
+                    if !categories.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(Array(categories.prefix(3))) { cat in
+                                GroupBadge(group: cat, compact: true)
+                            }
+                            if categories.count > 3 {
+                                Text("+\(categories.count - 3)")
+                                    .font(AppTypography.caption2)
+                                    .foregroundColor(AppColors.textTertiary)
+                            }
+                        }
+                    } else if let groupId = person.groupId,
+                              let personGroup = groupsViewModel.getGroup(by: groupId) {
                         GroupBadge(group: personGroup, compact: true)
                     }
 

@@ -351,22 +351,88 @@ struct FlashcardView: View {
 
             if let photoFileName = person.photoFileName,
                let image = ImageManager.shared.loadImage(fileName: photoFileName) {
+                // Has photo — show it
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
                     .frame(width: 280, height: 380)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
             } else {
-                VStack(spacing: AppSpacing.lg) {
+                // No photo — show contextual hints
+                VStack(spacing: AppSpacing.xl) {
+                    Spacer()
+
+                    // Large initial
                     Text(person.name.prefix(1).uppercased())
-                        .font(.system(size: 72, weight: .bold, design: .rounded))
-                        .foregroundColor(AppColors.terracotta.opacity(0.3))
-                    Text("No Photo")
+                        .font(.system(size: 80, weight: .bold, design: .rounded))
+                        .foregroundColor(AppColors.terracotta.opacity(0.2))
+
+                    Text("Who is this?")
+                        .font(AppTypography.title2)
+                        .foregroundColor(AppColors.textSecondary)
+
+                    // Hint pills
+                    VStack(spacing: AppSpacing.sm) {
+                        if let groupId = person.groupId,
+                           let personGroup = groupsViewModel.getGroup(by: groupId) {
+                            hintPill(icon: "folder", text: personGroup.name, color: AppColors.groupColor(for: personGroup.color))
+                        }
+
+                        if !person.whereMet.isEmpty {
+                            hintPill(icon: "mappin", text: person.whereMet, color: AppColors.terracotta)
+                        }
+
+                        if let whenMet = person.whenMet {
+                            hintPill(icon: "calendar", text: whenMet, style: .date, color: AppColors.sage)
+                        }
+
+                        if person.isFavorite {
+                            hintPill(icon: "star.fill", text: "Favorite", color: AppColors.favoriteGold)
+                        }
+                    }
+
+                    Spacer()
+
+                    Text("Tap to reveal name")
                         .font(AppTypography.caption)
                         .foregroundColor(AppColors.textTertiary)
+                        .padding(.bottom, AppSpacing.lg)
                 }
+                .padding(AppSpacing.xl)
             }
         }
+    }
+
+    private func hintPill(icon: String, text: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+            Text(text)
+                .font(AppTypography.callout)
+        }
+        .foregroundColor(color)
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, AppSpacing.sm)
+        .background(
+            Capsule()
+                .fill(color.opacity(0.1))
+        )
+    }
+
+    private func hintPill(icon: String, text: Date, style: Text.DateStyle, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+            Text(text, style: style)
+                .font(AppTypography.callout)
+        }
+        .foregroundColor(color)
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, AppSpacing.sm)
+        .background(
+            Capsule()
+                .fill(color.opacity(0.1))
+        )
     }
 
     private func cardBack(for person: Person) -> some View {
@@ -592,7 +658,8 @@ struct FlashcardView: View {
         } else {
             allPeople = viewModel.allPeople()
         }
-        peopleWithPhotos = allPeople.filter { $0.photoFileName != nil }
+        // Include ALL people, not just those with photos
+        peopleWithPhotos = allPeople
         activeDeck = buildActiveDeck()
         if currentIndex >= activeDeck.count { currentIndex = 0 }
     }

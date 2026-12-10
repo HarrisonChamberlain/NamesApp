@@ -20,17 +20,23 @@ struct ContentView: View {
                 }
                 .tag(0)
 
-            FavoritesListView(viewModel: namesViewModel, groupsViewModel: groupsViewModel)
+            ActionsListView(viewModel: namesViewModel)
                 .tabItem {
-                    Label("Favorites", systemImage: "star.fill")
+                    Label("High Agency", systemImage: "bolt.fill")
                 }
                 .tag(1)
+
+            RoutineView(viewModel: namesViewModel, groupsViewModel: groupsViewModel)
+                .tabItem {
+                    Label("Routine", systemImage: "sunrise.fill")
+                }
+                .tag(2)
 
             SettingsView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
-                .tag(2)
+                .tag(3)
         }
         .tint(AppColors.terracotta)
     }

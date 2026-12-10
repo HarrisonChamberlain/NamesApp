@@ -15,6 +15,11 @@ struct SettingsView: View {
     @State private var showErrorAlert: Bool = false
     @State private var errorMessage: String = ""
     @State private var showAPIKey: Bool = false
+    @ObservedObject private var cloudKit = CloudKitManager.shared
+    @StateObject private var namesVM = NamesViewModel()
+    @StateObject private var groupsVM = GroupsViewModel()
+    @State private var showingExportSheet = false
+    @State private var exportURL: URL?
 
     var body: some View {
         NavigationView {
@@ -108,6 +113,102 @@ struct SettingsView: View {
                             }
                         }
 
+                        // iCloud Sync
+                        WarmCard {
+                            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                                SectionLabel(text: "iCloud Sync")
+
+                                HStack(spacing: AppSpacing.md) {
+                                    Image(systemName: cloudKit.isCloudAvailable ? "checkmark.icloud.fill" : "xmark.icloud")
+                                        .font(.system(size: 20))
+                                        .foregroundColor(cloudKit.isCloudAvailable ? AppColors.sage : AppColors.error)
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(cloudKit.isCloudAvailable ? "iCloud Connected" : "iCloud Not Available")
+                                            .font(AppTypography.body)
+                                            .foregroundColor(AppColors.textPrimary)
+
+                                        if let lastSync = cloudKit.lastSyncDate {
+                                            Text("Last synced: \(lastSync, style: .relative) ago")
+                                                .font(AppTypography.caption2)
+                                                .foregroundColor(AppColors.textTertiary)
+                                        }
+                                    }
+                                }
+
+                                if let error = cloudKit.syncError {
+                                    Text(error)
+                                        .font(AppTypography.caption)
+                                        .foregroundColor(AppColors.error)
+                                }
+
+                                HStack(spacing: AppSpacing.md) {
+                                    Button(action: {
+                                        cloudKit.checkCloudStatus()
+                                        Task {
+                                            // Small delay to let status check complete
+                                            try? await Task.sleep(nanoseconds: 500_000_000)
+                                            await cloudKit.syncAll(
+                                                people: namesVM.allPeople(),
+                                                groups: groupsVM.groups
+                                            )
+                                        }
+                                    }) {
+                                        HStack(spacing: 5) {
+                                            if cloudKit.isSyncing {
+                                                ProgressView()
+                                                    .scaleEffect(0.8)
+                                            } else {
+                                                Image(systemName: "arrow.triangle.2.circlepath")
+                                                    .font(.system(size: 12, weight: .medium))
+                                            }
+                                            Text("Sync Now")
+                                                .font(AppTypography.callout)
+                                        }
+                                        .foregroundColor(AppColors.sage)
+                                        .padding(.horizontal, AppSpacing.lg)
+                                        .padding(.vertical, AppSpacing.sm)
+                                        .background(
+                                            Capsule()
+                                                .fill(AppColors.sageLight)
+                                        )
+                                    }
+                                    .disabled(cloudKit.isSyncing || !cloudKit.isCloudAvailable)
+                                }
+
+                                Text("Sync your people and groups to iCloud. Share groups with others from the group edit screen.")
+                                    .font(AppTypography.caption2)
+                                    .foregroundColor(AppColors.textTertiary)
+                            }
+                        }
+
+                        // Backup
+                        WarmCard {
+                            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                                SectionLabel(text: "Backup Data")
+
+                                Button(action: exportBackup) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "square.and.arrow.up")
+                                            .font(.system(size: 14, weight: .medium))
+                                        Text("Export Backup")
+                                            .font(AppTypography.callout)
+                                    }
+                                    .foregroundColor(AppColors.terracotta)
+                                    .padding(.horizontal, AppSpacing.lg)
+                                    .padding(.vertical, AppSpacing.sm)
+                                    .background(
+                                        Capsule()
+                                            .fill(AppColors.terracottaLight)
+                                    )
+                                }
+
+                                Text("Saves all your people, groups, and notes as a file you can keep in iCloud Drive or email to yourself.")
+                                    .font(AppTypography.caption2)
+                                    .foregroundColor(AppColors.textTertiary)
+                            }
+                        }
+
                         // Instructions
                         WarmCard {
                             VStack(alignment: .leading, spacing: AppSpacing.md) {
@@ -128,11 +229,19 @@ struct SettingsView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { loadAPIKey() }
+            .onAppear {
+                loadAPIKey()
+                cloudKit.checkCloudStatus()
+            }
             .alert("API Key Saved", isPresented: $showSuccessAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text("Your API key has been saved securely.")
+            }
+            .sheet(isPresented: $showingExportSheet) {
+                if let url = exportURL {
+                    ShareSheet(items: [url])
+                }
             }
             .alert("Error", isPresented: $showErrorAlert) {
                 Button("OK", role: .cancel) { }
@@ -190,6 +299,34 @@ struct SettingsView: View {
         }
     }
 
+    private func exportBackup() {
+        let people = DataPersistence.shared.loadPeople()
+        let groups = DataPersistence.shared.loadGroups()
+
+        struct Backup: Codable {
+            let people: [Person]
+            let groups: [Group]
+            let exportDate: Date
+        }
+
+        let backup = Backup(people: people, groups: groups, exportDate: Date())
+
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = .prettyPrinted
+            let data = try encoder.encode(backup)
+
+            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("NameTag_Backup_\(Date().formatted(.dateTime.year().month().day())).json")
+            try data.write(to: tempURL)
+            exportURL = tempURL
+            showingExportSheet = true
+        } catch {
+            errorMessage = "Failed to create backup: \(error.localizedDescription)"
+            showErrorAlert = true
+        }
+    }
+
     private func deleteAPIKey() {
         let success = KeychainHelper.delete(forKey: "OpenAIAPIKey")
         if success {
@@ -197,6 +334,18 @@ struct SettingsView: View {
             OpenAIConfig.setAPIKey("")
         }
     }
+}
+
+// MARK: - Share Sheet
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 #Preview {
